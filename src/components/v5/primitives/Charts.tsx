@@ -119,14 +119,20 @@ interface DualChartBar {
   measured: boolean;
 }
 
-function buildDualChartBars(safeDown: number[], safeUp: number[], measuredW: number, stretch: boolean) {
+function buildDualChartBars(safeDown: number[], safeUp: number[], measuredW: number, stretch: boolean, separateLatest: boolean) {
   const seriesLen = Math.max(safeDown.length, safeUp.length);
   const pitch = stretch && seriesLen > 0 ? measuredW / seriesLen : 3;
   const barW = stretch && seriesLen > 0 ? Math.max(2, Math.min(10, Math.floor(pitch * 0.68))) : 2;
   const slotCount = stretch && seriesLen > 0 ? seriesLen : Math.max(12, Math.floor((measuredW + 1) / pitch));
+  // A previous peak must not mask the still-changing bucket at the right edge.
+  const boundary = (i: number) => {
+    if (seriesLen <= slotCount) return i - (slotCount - seriesLen);
+    if (separateLatest && i < slotCount) return Math.floor((i * (seriesLen - 1)) / (slotCount - 1));
+    return Math.floor((i * seriesLen) / slotCount);
+  };
   const bars: DualChartBar[] = Array.from({ length: slotCount }, (_, i) => {
-    const start = seriesLen < slotCount ? i - (slotCount - seriesLen) : Math.floor((i * seriesLen) / slotCount);
-    const end = seriesLen < slotCount ? start + 1 : Math.floor(((i + 1) * seriesLen) / slotCount);
+    const start = boundary(i);
+    const end = boundary(i + 1);
     let down = -1;
     let up = -1;
     for (let k = Math.max(0, start); k < end; k++) {
@@ -147,6 +153,7 @@ export function DualAreaChart({
   unit = "Mbps",
   height = 200,
   stretch = false,
+  separateLatest = false,
   timeLabels,
 }: {
   downSeries: number[];
@@ -156,6 +163,7 @@ export function DualAreaChart({
   unit?: string;
   height?: number;
   stretch?: boolean;
+  separateLatest?: boolean;
   /** One time per sample, shown beside the rates of the bar under the pointer */
   timeLabels?: string[];
 }) {
@@ -190,7 +198,7 @@ export function DualAreaChart({
       for (let i = 0; i < safeUp.length; i++) if (safeUp[i] > maxUp) maxUp = safeUp[i];
       const maxAll = Math.max(0.01, forcedYMax ?? Math.max(maxDown, maxUp));
 
-      const built = buildDualChartBars(safeDown, safeUp, measuredW, stretch);
+      const built = buildDualChartBars(safeDown, safeUp, measuredW, stretch, separateLatest);
       const center = Math.round(svgH / 2);
       const halfH = Math.max(8, center - 6);
       const fullH = Math.max(12, svgH - 8);
@@ -231,7 +239,7 @@ export function DualAreaChart({
         downPath: dPath,
         upPath: uPath,
       };
-    }, [downSeries, upSeries, measuredW, svgH, stretch, forcedYMax]);
+    }, [downSeries, upSeries, measuredW, svgH, stretch, separateLatest, forcedYMax]);
 
   const activeBar = hoverIdx !== null && bars[hoverIdx]?.measured ? bars[hoverIdx] : null;
   const activeTime =

@@ -224,6 +224,7 @@ export function HardwarePortsSection({
                 <DualAreaChart
                   downSeries={activePortChart.down}
                   upSeries={activePortChart.up}
+                  separateLatest
                   xLabels={chartLabels}
                   height={128}
                 />

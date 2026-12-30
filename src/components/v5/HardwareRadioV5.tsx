@@ -1,5 +1,5 @@
 import { tr } from "../../i18n/index.ts";
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import {
   IconCpu as Cpu,
   IconRadio as Radio,
@@ -9,8 +9,9 @@ import type { EthernetPort, NetworkSnapshot } from "../../types/network";
 import {
   createLiveBaseSnapshot,
   fetchLivePortHistory,
-  type LivePortHistorySeries,
+  type LivePortHistoryResponse,
 } from "../../engine/liveAdapter";
+import { LiveRefresh, pollVisible } from "../../engine/visiblePolling";
 import { useCompactLayout } from "../../hooks/useCompactLayout";
 import { shallowEqual, useTelemetrySlice, type TelemetryState } from "../../store/telemetryStore";
 import "../n150.css";
@@ -61,33 +62,32 @@ export function HardwareRadioV5({
   );
   const compact = useCompactLayout();
   const [selectedPortId, setSelectedPortId] = useState<string>("eth0");
-  const [portSeries, setPortSeries] = useState<LivePortHistorySeries[]>([]);
-  const [portStepSec, setPortStepSec] = useState(300);
+  const live = useContext(LiveRefresh);
+  const [history, setHistory] = useState<LivePortHistoryResponse | null>(null);
 
   useEffect(() => {
     if (subTab !== "ports") return;
-    const ctrl = new AbortController();
-    fetchLivePortHistory(ctrl.signal)
-      .then((res) => {
-        if (!ctrl.signal.aborted && res?.ok) {
-          setPortSeries(res.ports ?? []);
-          setPortStepSec(res.stepSec || 300);
-        }
-      })
-      .catch((err) => {
-        if (!ctrl.signal.aborted) console.warn("Failed to load port history", err);
-      });
-    return () => ctrl.abort();
-  }, [subTab]);
+    let current: AbortController | undefined;
+    return pollVisible(async () => {
+      const ctrl = new AbortController();
+      current = ctrl;
+      const res = await fetchLivePortHistory(ctrl.signal);
+      // updatedAt is the bucket start. Its byte counts keep changing for five minutes.
+      if (!ctrl.signal.aborted && res?.ok) setHistory(res);
+    }, () => current?.abort(), 15_000, live);
+  }, [subTab, live]);
 
   const ports: EthernetPort[] = snap.ports.length > 0 ? snap.ports : [];
   const activePort = ports.find((p) => p.id.toLowerCase() === selectedPortId.toLowerCase()) || ports[0];
 
+  const portId = activePort?.id.toLowerCase();
+  const portRole = activePort?.role;
   const activePortChart = useMemo(() => {
-    const s = portSeries.find((item) => item.id.toLowerCase() === (activePort?.id || "eth0").toLowerCase());
-    if (!activePort || !s || s.points.length < 2) {
+    const s = history?.ports.find((item) => item.id.toLowerCase() === portId);
+    if (!portRole || !s || s.points.length < 2) {
       return { down: [] as number[], up: [] as number[], labels: [] as string[], hasHistory: false };
     }
+    const portStepSec = history?.stepSec || 300;
     const rx = s.points.map((p) => +((p.rxBytes * 8) / 1e6 / Math.max(1, portStepSec)).toFixed(2));
     const tx = s.points.map((p) => +((p.txBytes * 8) / 1e6 / Math.max(1, portStepSec)).toFixed(2));
     const firstLbl = s.points[0]?.label?.trim();
@@ -96,8 +96,8 @@ export function HardwareRadioV5({
     const fallbackStart = totalMin >= 120 ? `-${Math.round(totalMin / 60)}h` : `-${Math.max(2, totalMin)}m`;
     const fallbackMid = totalMin >= 120 ? `-${Math.round(totalMin / 120)}h` : `-${Math.max(1, Math.round(totalMin / 2))}m`;
     const labels = [firstLbl || fallbackStart, midLbl || fallbackMid, tr("现在")];
-    return { ...portDirections(activePort.role, rx, tx), labels, hasHistory: true };
-  }, [portSeries, activePort, portStepSec]);
+    return { ...portDirections(portRole, rx, tx), labels, hasHistory: true };
+  }, [history, portId, portRole]);
 
   const nvmeDrive = snap.storage.find((d) => d.interface.toLowerCase().includes("nvme")) || snap.storage[0];
   const fan = snap.router.fan;
