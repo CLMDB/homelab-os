@@ -1,0 +1,56 @@
+{
+  "hostName": "NanoPi R4S",
+  "routerLabel": "旁路由 R4S",
+  "gatewayIp": "192.0.2.51",
+  "lanSubnet": "192.0.2.0/24",
+  "rescuePort": 4443,
+  "allowedHosts": [
+    "192.0.2.51"
+  ],
+  "apNodes": [
+    {
+      "id": "asus-main",
+      "name": "华硕主路由",
+      "model": "RT-BE88U",
+      "ip": "192.0.2.1",
+      "mac": "02:00:00:00:01:01",
+      "source": "asus",
+      "sshHost": "192.0.2.1",
+      "sshUser": "admin",
+      "sshKeyPath": "/mnt/data/apps/hl-home/ssh/asus_ed25519",
+      "location": "主路由"
+    }
+  ],
+  "infraMacs": [
+    "02:00:00:00:01:01"
+  ],
+  "driveRoots": [
+    {
+      "key": "nvme",
+      "label": "数据盘",
+      "subtitle": "Docker / Home Assistant / 应用数据",
+      "path": "/mnt/data",
+      "filesystem": "",
+      "requireMount": true
+    }
+  ],
+  "storageMounts": {
+    "primaryMount": "/mnt/data",
+    "primaryBlockDev": "/dev/mmcblk1p4",
+    "primaryLabel": "数据盘",
+    "primaryRole": "Docker 镜像 / 应用数据",
+    "overlayMount": "/overlay",
+    "overlayLabel": "系统 Overlay",
+    "overlayRole": "系统固件与基础配置",
+    "routerDataDir": "/mnt/data/apps/hl-home"
+  },
+  "probeTargets": {
+    "localUrl": "http://192.0.2.51:4180",
+    "localDns": "192.0.2.1:53",
+    "extraTcp": [
+      "192.0.2.1:80",
+      "127.0.0.1:9090"
+    ]
+  },
+  "speedNodeLabel": "外网测速（经主路由）"
+}

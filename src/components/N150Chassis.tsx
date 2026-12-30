@@ -7,6 +7,7 @@ import type { EthernetPort, HardwareIOTelemetry } from "../types/network";
 import { framePose, panelScaleY, presetPose, shell, useChassisOrbit, type Perspective } from "./useChassisOrbit";
 export type { Perspective } from "./useChassisOrbit";
 export { N150Defs } from "./N150Defs";
+import { R4SChassis } from "./R4SChassis";
 
 export const frontKeys = [
   "Power",
@@ -658,6 +659,16 @@ function N150InteractiveChassis({ view, rpm, manual = false, onCamera, select, .
 }
 
 export function N150Chassis(props: ChassisProps) {
+  if (props.ports && props.ports.length > 0 && props.ports.length <= 2) {
+    return (
+      <R4SChassis
+        ports={props.ports}
+        size={props.size}
+        leads={"leads" in props ? props.leads : false}
+        select={"select" in props ? props.select : undefined}
+      />
+    );
+  }
   if (typeof props.size === "number") {
     const { size, ports, leads = false } = props;
     const pose = presetPose("rear", 0);

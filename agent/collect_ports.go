@@ -137,7 +137,14 @@ func applyPortReads(a *Agent, reads []rawPortRead, present map[string]bool, now 
 		delete(a.rates.prevPortSamples, wanPort)
 	}
 	if !present[wanPort] {
-		a.rates.wanRatePending = true
+		asusFreshWAN := false
+		if isSideRouterMode() {
+			asus := a.snapshotAsus()
+			asusFreshWAN = !asus.SampledAt.IsZero() && time.Since(asus.SampledAt) < 2*time.Minute && asus.WAN.HasDev
+		}
+		if !asusFreshWAN {
+			a.rates.wanRatePending = true
+		}
 	}
 	for _, rd := range reads {
 		linkUp := rd.state == "up"

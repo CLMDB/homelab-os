@@ -192,7 +192,9 @@ func main() {
 		log.Fatalf("router resource protection: %v", err)
 	}
 	agent := NewAgent(cfg)
-	if installedRouter {
+	if isSideRouterMode() {
+		log.Printf("side-router mode (HOMELAB_SIDE_ROUTER=1): network/host writes disabled, rescue endpoint off")
+	} else if installedRouter {
 		agent.startWorker(func() {
 			for agent.life.ctx.Err() == nil {
 				if err := serveRescue(agent.life.ctx); err != nil {

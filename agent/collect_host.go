@@ -64,7 +64,14 @@ func (a *Agent) cachedWANAddress() (string, string) {
 	a.cache.mu.RLock()
 	wan := a.cache.cachedWAN
 	a.cache.mu.RUnlock()
-	return wan.IPv4(), wan.Proto
+	ip, proto := wan.IPv4(), wan.Proto
+	if ip == "" && isSideRouterMode() {
+		asus := a.snapshotAsus()
+		if !asus.SampledAt.IsZero() && time.Since(asus.SampledAt) < 2*time.Minute && asus.WAN.IP != "" {
+			return asus.WAN.IP, asus.WAN.Proto
+		}
+	}
+	return ip, proto
 }
 
 func (a *Agent) readSystem(conntrackTotal int) SystemTelemetry {

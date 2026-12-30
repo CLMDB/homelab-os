@@ -50,8 +50,16 @@ export function mergeLiveTelemetry(
   const wanPort = rawPorts.find(
     (p) => p?.wan === true && typeof p.id === "string" && p.id.trim() !== ""
   );
-  const downMbps = wanPort && wanPort.ratesValid !== false ? finiteNum(wanPort.rxMbps) : undefined;
-  const upMbps = wanPort && wanPort.ratesValid !== false ? finiteNum(wanPort.txMbps) : undefined;
+  const rawWanRates = Array.isArray(live?.wanRates) ? live.wanRates : [];
+  const latestWanRate = rawWanRates.length > 0 ? rawWanRates[rawWanRates.length - 1] : undefined;
+  const downMbps =
+    wanPort && wanPort.ratesValid !== false
+      ? finiteNum(wanPort.rxMbps)
+      : finiteNum(latestWanRate?.down);
+  const upMbps =
+    wanPort && wanPort.ratesValid !== false
+      ? finiteNum(wanPort.txMbps)
+      : finiteNum(latestWanRate?.up);
   const latMs = finiteNum(sys.wanLatencyMs);
 
   const cpu = finiteNum(sys.cpuPct);
@@ -75,8 +83,18 @@ export function mergeLiveTelemetry(
       ? live.tailscale
       : undefined;
 
+  const hostName = typeof sys.host === "string" && sys.host.trim() ? sys.host.trim() : undefined;
+  const derivedCpuModel =
+    hostName && /r4s/i.test(hostName)
+      ? "Rockchip RK3399 (6C / ARM64)"
+      : hostName && !/n150|h31xf/i.test(hostName)
+        ? `${hostName} / Linux`
+        : base.router.cpuModel;
+
   const nextRouterRaw = {
     ...base.router,
+    model: hostName || base.router.model,
+    cpuModel: derivedCpuModel,
     osVersion: (typeof sys.osVersion === "string" && sys.osVersion) || base.router.osVersion,
     kernelVersion:
       typeof sys.kernelVersion === "string" && sys.kernelVersion

@@ -199,6 +199,7 @@ type agentWirelessState struct {
 	apLastOk        time.Time
 	apFailures      failureStreak
 	deco            deco.Source
+	asus            asusCollectorState
 	radiosMu        sync.Mutex
 	cachedRadios    []RadioTelemetry
 	radiosChecked   time.Time
@@ -342,8 +343,10 @@ func (a *Agent) initRuntime(cfg Config) {
 	a.loadAliases()
 	a.clients.clientModels = loadClientModels(cfg.DataDir)
 	a.restoreRates()
-	a.sub.fan.RestorePersisted()
-	(opsBridge{a}).recoverPendingNikkiRollback()
+	if !isSideRouterMode() {
+		a.sub.fan.RestorePersisted()
+		(opsBridge{a}).recoverPendingNikkiRollback()
+	}
 	a.life.kernelVersion = readTrim("/proc/sys/kernel/osrelease")
 	a.life.osVersion = ""
 	for _, line := range strings.Split(readTrim("/etc/openwrt_release"), "\n") {
@@ -369,7 +372,7 @@ func (a *Agent) startBackgroundWorkers() {
 		a.startWorker(func() { dbb.refreshClientSparklinesLoop(a.life.ctx) })
 	}
 	a.startWorker(func() { a.sub.notify.run(a.life.ctx) })
-	if installedRouter {
+	if installedRouter && !isSideRouterMode() {
 		a.startWorker(func() { (opsBridge{a}).listenForRestores(guardian.RestoreSocket) })
 		a.startWorker(func() { a.sub.policy6.runReconciler(a.life.ctx) })
 	}
@@ -379,8 +382,14 @@ func (a *Agent) startBackgroundWorkers() {
 	if _, ok := a.siteConfig().DecoAP(); ok {
 		a.startWorker(a.decoPoller)
 	}
+	if _, ok := a.siteConfig().AsusAP(); ok {
+		a.startWorker(a.asusPoller)
+		a.startWorker(a.asusWANPoller)
+	}
 	a.startWorker(a.wanProber)
-	a.startWorker(a.fanGuardWorker)
+	if !isSideRouterMode() {
+		a.startWorker(a.fanGuardWorker)
+	}
 	a.startWorker((gatewayBridge{a}).watchWANAddresses)
 	if a.life.cfg.DataDir == routerDataDir {
 		a.startWorker(func() { a.sub.traffic.watchCountryDB(a.life.ctx) })
@@ -388,7 +397,9 @@ func (a *Agent) startBackgroundWorkers() {
 	a.startWorker(func() { a.sub.traffic.Run(a.life.ctx, a) })
 	a.startWorker(func() { a.sub.traffic.flushLoop(a.life.ctx) })
 	a.startWorker(func() { a.sub.ipVendors.Run(a.life.ctx, a.sub.traffic) })
-	a.startWorker(func() { a.sub.autopilot.Run(a.life.ctx, a) })
+	if !isSideRouterMode() {
+		a.startWorker(func() { a.sub.autopilot.Run(a.life.ctx, a) })
+	}
 	a.startWorker(a.telemetryPublisher)
 }
 

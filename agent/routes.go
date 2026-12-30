@@ -56,7 +56,7 @@ func (a *Agent) registerRoutes(mux *http.ServeMux) {
 func (a *Agent) routes() http.Handler {
 	mux := http.NewServeMux()
 	a.registerRoutes(mux)
-	wrapped := (opsBridge{a}).networkChanges(gzipMiddleware(mux))
+	wrapped := sideRouterGuard((opsBridge{a}).networkChanges(gzipMiddleware(mux)))
 	// Never let slow readers queue unbounded disk work or starve telemetry.
 	historySlots, listSlots := make(chan struct{}, 2), make(chan struct{}, 2)
 	gatewaySlots, mcpSlots := make(chan struct{}, 3), make(chan struct{}, 4)

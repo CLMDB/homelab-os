@@ -562,10 +562,19 @@ func (s *SiteConfig) PrimaryAP() (APNode, bool) {
 // APSourceDeco marks a primary AP read through the TP-Link Deco web API instead of SSH.
 const APSourceDeco = "deco"
 
+// APSourceAsus marks a primary AP / upstream router running ASUSWRT read through SSH.
+const APSourceAsus = "asus"
+
 // DecoAP returns the primary AP when it is the main unit of a Deco mesh.
 func (s *SiteConfig) DecoAP() (APNode, bool) {
 	ap, ok := s.PrimaryAP()
 	return ap, ok && ap.Source == APSourceDeco
+}
+
+// AsusAP returns the primary AP when it is an ASUSWRT router polled via SSH.
+func (s *SiteConfig) AsusAP() (APNode, bool) {
+	ap, ok := s.PrimaryAP()
+	return ap, ok && ap.Source == APSourceAsus
 }
 
 // PrimaryAPSSHTarget returns "user@host" for the primary AP, or "" if unconfigured.
@@ -602,8 +611,11 @@ func (s *SiteConfig) PrimaryAPSourceLabel() string {
 		label = "AP"
 	}
 	via := "iwinfo"
-	if ap.Source == APSourceDeco {
+	switch ap.Source {
+	case APSourceDeco:
 		via = "Deco"
+	case APSourceAsus:
+		via = "ASUS wl"
 	}
 	if ap.IP != "" {
 		return fmt.Sprintf("%s (%s) / %s", label, ap.IP, via)

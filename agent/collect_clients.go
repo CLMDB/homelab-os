@@ -50,6 +50,7 @@ func (a *Agent) readClients(connsByIP map[string]int) []ClientTelemetry {
 
 	byMAC, hasDhcpLease := readDHCPLeases(staticMACs, apSnapshot, connsByIP)
 	neighReachable, neighFailed, ipClaims := mergeIPv4Neighbors(byMAC, staticMACs, apSnapshot, connsByIP, a.siteConfig())
+	a.mergeAsusClients(byMAC, hasDhcpLease, neighReachable, neighFailed, ipClaims, apSnapshot, connsByIP)
 	nextIPConflicts := detectIPConflicts(byMAC, ipClaims)
 	bestByIP := selectBestClientsByIP(byMAC, apSnapshot, hasDhcpLease, neighReachable, neighFailed)
 
@@ -67,6 +68,116 @@ func (a *Agent) readClients(connsByIP map[string]int) []ClientTelemetry {
 		return ipToUint32(list[i].IP) < ipToUint32(list[j].IP)
 	})
 	return list
+}
+
+// mergeAsusClients merges DHCP leases, ARP/neighbor observations, and custom
+// names polled from an upstream ASUSWRT router so side-router deployments see
+// the entire household LAN (wired + wireless).
+func (a *Agent) mergeAsusClients(
+	byMAC map[string]*ClientTelemetry,
+	hasDhcpLease map[string]bool,
+	neighReachable map[string]bool,
+	neighFailed map[string]bool,
+	ipClaims map[string]map[string]struct{},
+	apSnapshot map[string]apClientInfo,
+	connsByIP map[string]int,
+) {
+	asus := a.snapshotAsus()
+	if asus.SampledAt.IsZero() || time.Since(asus.SampledAt) > 2*time.Minute {
+		return
+	}
+	site := a.siteConfig()
+	apNode, hasAP := site.AsusAP()
+	defaultUplink := "router"
+	if hasAP && apNode.ID != "" {
+		defaultUplink = apNode.ID
+	}
+	// Apply custom names from ASUS nvram to any already-known MACs.
+	for mac, name := range asus.CustomNames {
+		if c, ok := byMAC[mac]; ok && name != "" && (c.Hostname == "" || c.Hostname == c.IP) {
+			c.Hostname = name
+		}
+	}
+	// Merge DHCP leases from ASUS dnsmasq.
+	for _, l := range asus.Leases {
+		if !isLANClientIP(l.IP, site) {
+			continue
+		}
+		hasDhcpLease[l.MAC] = true
+		addIPClaim(ipClaims, l.IP, l.MAC)
+		host := l.Hostname
+		if cn := asus.CustomNames[l.MAC]; cn != "" {
+			host = cn
+		}
+		if host == "" {
+			if ap, ok := apSnapshot[l.MAC]; ok && ap.Hostname != "" {
+				host = ap.Hostname
+			} else {
+				host = l.IP
+			}
+		}
+		if existing, ok := byMAC[l.MAC]; ok {
+			if existing.IP == "" {
+				existing.IP = l.IP
+			}
+			if existing.Hostname == "" || existing.Hostname == existing.IP {
+				existing.Hostname = host
+			}
+		} else {
+			byMAC[l.MAC] = &ClientTelemetry{
+				MAC:        l.MAC,
+				IP:         l.IP,
+				Hostname:   host,
+				Online:     connsByIP[l.IP] > 0,
+				Interface:  "br0",
+				Band:       "wired",
+				UplinkNode: defaultUplink,
+				Conns:      connsByIP[l.IP],
+			}
+		}
+	}
+	// Merge IPv4 neighbors from ASUS.
+	for _, n := range asus.Neighbors {
+		if !isLANClientIP(n.IP, site) {
+			continue
+		}
+		addIPClaim(ipClaims, n.IP, n.MAC)
+		if n.Reachable {
+			neighReachable[n.MAC] = true
+		} else if n.Failed {
+			neighFailed[n.MAC] = true
+		}
+		if existing, ok := byMAC[n.MAC]; ok {
+			if existing.IP == "" {
+				existing.IP = n.IP
+			}
+			if n.Reachable {
+				existing.Online = true
+			}
+			if cn := asus.CustomNames[n.MAC]; cn != "" && (existing.Hostname == "" || existing.Hostname == existing.IP) {
+				existing.Hostname = cn
+			}
+		} else if n.Reachable || apSnapshot[n.MAC].Online {
+			host := asus.CustomNames[n.MAC]
+			if host == "" {
+				if ap, ok := apSnapshot[n.MAC]; ok && ap.Hostname != "" {
+					host = ap.Hostname
+				} else {
+					host = n.IP
+				}
+			}
+			byMAC[n.MAC] = &ClientTelemetry{
+				MAC:        n.MAC,
+				IP:         n.IP,
+				Hostname:   host,
+				Online:     n.Reachable || apSnapshot[n.MAC].Online,
+				Interface:  "br0",
+				Band:       "wired",
+				UplinkNode: defaultUplink,
+				Conns:      connsByIP[n.IP],
+			}
+		}
+	}
 }
 
 func snapshotAPClients(a *Agent) map[string]apClientInfo {

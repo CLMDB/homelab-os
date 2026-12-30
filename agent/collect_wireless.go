@@ -522,6 +522,16 @@ func (a *Agent) refreshRadios(force bool) ([]RadioTelemetry, string) {
 	}
 	a.wireless.mu.Unlock()
 
+	if _, ok := a.siteConfig().AsusAP(); ok {
+		if force {
+			a.pollAsus()
+		}
+		a.wireless.mu.Lock()
+		res := append([]RadioTelemetry(nil), a.wireless.cachedRadios...)
+		updated := a.wireless.radiosUpdatedAt
+		a.wireless.mu.Unlock()
+		return res, updated
+	}
 	radios, ok := fetchXiaomiAPRadios(a.life.ctx)
 	a.wireless.mu.Lock()
 	a.wireless.radiosChecked = time.Now()

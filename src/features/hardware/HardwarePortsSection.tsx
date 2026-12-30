@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { EthernetPort, FanTelemetry, NetworkSnapshot } from "../../types/network";
 import { DeviceIcon } from "../../components/DeviceIcon";
 import { N150Chassis, type Perspective } from "../../components/N150Chassis";
+import { R4SChassis } from "../../components/R4SChassis";
 import { FrontInspector, FrontPorts } from "../../components/N150ChassisTwin";
 import {
   DualAreaChart,
@@ -73,7 +74,7 @@ export function HardwarePortsSection({
       {!compact && (
         <div className="flex flex-col gap-0.5">
           <span className="whitespace-nowrap text-[length:var(--u5-fs-md)] font-semibold text-[var(--u5-ink)]">
-            BKHD H31XF-N150
+            {snap.router.model || "HomeLab Gateway"}
           </span>
           <div className="u5-mono truncate text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
             {snap.router.cpuModel} / {snap.router.osVersion}
@@ -81,26 +82,71 @@ export function HardwarePortsSection({
         </div>
       )}
 
-      <div className="u5-n150-stage relative flex h-[210px] w-full items-center justify-center overflow-hidden sm:h-[250px] lg:h-[260px] [&_.bk-drawing]:!my-0 [&_.bk-drawing]:shrink-0">
-        <N150Chassis
-          view={chassisView}
-          manual={chassisManual}
-          artPrefix="hw-front"
-          onCamera={(v, m) => {
-            setChassisView(v);
-            setChassisManual(m);
-          }}
-          select={(id) => {
-            const hit = ports.find((p) => p.id.toLowerCase() === id.toLowerCase());
-            if (hit) onSelectPort(hit.id);
-            else setSelectedFrontPort(id);
-          }}
-          ports={ports}
-          io={snap.router.hardwareIo}
-          online={true}
-          rpm={fan?.rpm ?? snap.router.fanRpm}
-        />
-      </div>
+      {ports.length <= 2 ? (
+        <div className="flex flex-col items-center gap-3">
+          <div className="flex h-[200px] w-full items-center justify-center sm:h-[220px]">
+            <R4SChassis
+              ports={ports}
+              leads
+              select={(id) => {
+                const hit = ports.find((p) => p.id.toLowerCase() === id.toLowerCase());
+                if (hit) onSelectPort(hit.id);
+              }}
+            />
+          </div>
+          <div className="grid w-full grid-cols-2 gap-2.5">
+            {ports.map((p) => {
+              const isSelected = activePort?.id === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => onSelectPort(p.id)}
+                  aria-pressed={isSelected}
+                  className={`flex items-center justify-between gap-2 rounded-[var(--u5-r-ctrl)] border px-3 py-2 text-left transition ${
+                    isSelected
+                      ? "border-[var(--u5-blue)] bg-[var(--u5-selected)]"
+                      : "border-[var(--u5-line-2)] bg-[var(--u5-surface)] hover:bg-[var(--u5-hover)]"
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="u5-mono text-[length:var(--u5-fs-xs)] font-semibold uppercase text-[var(--u5-ink)]">
+                      {p.id}
+                    </span>
+                    <span className="u5-mono text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
+                      {p.status === "up-2.5g" ? "2.5G" : p.status === "up-1g" ? "1G" : tr("未连接##网口")}
+                    </span>
+                  </div>
+                  <div className="u5-mono text-[length:var(--u5-fs-xs)]">
+                    <PortRates port={p} />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <div className="u5-n150-stage relative flex h-[210px] w-full items-center justify-center overflow-hidden sm:h-[250px] lg:h-[260px] [&_.bk-drawing]:!my-0 [&_.bk-drawing]:shrink-0">
+          <N150Chassis
+            view={chassisView}
+            manual={chassisManual}
+            artPrefix="hw-front"
+            onCamera={(v, m) => {
+              setChassisView(v);
+              setChassisManual(m);
+            }}
+            select={(id) => {
+              const hit = ports.find((p) => p.id.toLowerCase() === id.toLowerCase());
+              if (hit) onSelectPort(hit.id);
+              else setSelectedFrontPort(id);
+            }}
+            ports={ports}
+            io={snap.router.hardwareIo}
+            online={true}
+            rpm={fan?.rpm ?? snap.router.fanRpm}
+          />
+        </div>
+      )}
 
       <div className="flex flex-col gap-2">
         {chassisView === "front" ? (
@@ -113,7 +159,7 @@ export function HardwarePortsSection({
             />
           </div>
         ) : (
-          <div className="grid min-h-[84px] w-full grid-cols-6 items-center gap-1.5 lg:hidden" role="group" aria-label={tr("背面 6 口 2.5G 物理网口")}>
+          <div className={`grid min-h-[84px] w-full ${ports.length <= 2 ? "grid-cols-2" : "grid-cols-6"} items-center gap-1.5 lg:hidden`} role="group" aria-label={tr("背面物理网口")}>
             {ports.map((p) => {
               const isSelected = activePort?.id === p.id;
               const up = p.status !== "down";
