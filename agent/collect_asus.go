@@ -525,44 +525,30 @@ func (a *Agent) pollAsus() {
 	}
 	a.wireless.mu.Unlock()
 
-	// Update WAN rates in side-router mode when ASUS reports real WAN counters.
-	if isSideRouterMode() && snap.WAN.HasDev {
-		a.rates.mu.Lock()
-		if !a.wireless.asus.prevWANTime.IsZero() {
-			dt := now.Sub(a.wireless.asus.prevWANTime).Seconds()
-			if dt > 0.2 && dt <= 60 {
-				nextRates := appendRate(a.rates.wanRates, now, dt, snap.WAN.TxBytes, snap.WAN.RxBytes, a.wireless.asus.prevWANTx, a.wireless.asus.prevWANRx)
-				if len(nextRates) > 0 {
-					a.rates.wanRates = nextRates
-					a.rates.wanRatePending = false
-				}
-			}
-		}
-		a.wireless.asus.prevWANTime = now
-		a.wireless.asus.prevWANRx = snap.WAN.RxBytes
-		a.wireless.asus.prevWANTx = snap.WAN.TxBytes
-		a.rates.mu.Unlock()
-	}
-
 	a.applyAPClients(clients, deco.OK, false)
 }
 
 const asusFastWANScript = `wdev=$(nvram get wan0_gw_ifname 2>/dev/null); [ -z "$wdev" ] && wdev=$(nvram get wan0_ifname 2>/dev/null); awk -v d="$wdev" '$1 == d":" {print $2 " " $10}' /proc/net/dev 2>/dev/null`
 
-// asusWANPoller samples the upstream ASUS WAN interface every 2s while the UI
-// is active (reusing the ControlMaster SSH socket, ~20ms per call) so the live
-// throughput chart and headline rates update in real time.
+// asusWANPoller is the sole writer for ASUS WAN rate samples (every 2s while UI
+// is active, every 15s when idle), reusing the ControlMaster SSH socket (~20ms)
+// so live throughput updates smoothly without race/counter-regression spikes.
 func (a *Agent) asusWANPoller() {
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
+	lastIdle := time.Time{}
 	for {
 		select {
 		case <-a.life.ctx.Done():
 			return
-		case <-ticker.C:
-			if !isSideRouterMode() || !a.uiActive() {
+		case now := <-ticker.C:
+			if !isSideRouterMode() {
 				continue
 			}
+			if !a.uiActive() && !lastIdle.IsZero() && now.Sub(lastIdle) < 15*time.Second {
+				continue
+			}
+			lastIdle = now
 			a.pollAsusFastWAN()
 		}
 	}
@@ -593,7 +579,7 @@ func (a *Agent) pollAsusFastWAN() {
 	a.rates.mu.Lock()
 	if !a.wireless.asus.prevWANTime.IsZero() {
 		dt := now.Sub(a.wireless.asus.prevWANTime).Seconds()
-		if dt > 0.2 && dt <= 60 {
+		if dt >= 0.5 && dt <= 60 && rxB >= a.wireless.asus.prevWANRx && txB >= a.wireless.asus.prevWANTx {
 			nextRates := appendRate(a.rates.wanRates, now, dt, txB, rxB, a.wireless.asus.prevWANTx, a.wireless.asus.prevWANRx)
 			if len(nextRates) > 0 {
 				a.rates.wanRates = nextRates
