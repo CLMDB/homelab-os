@@ -1,5 +1,13 @@
 # HomeLab OS
 
+> [!NOTE]
+> **NanoPi R4S 旁路由 + 华硕主路由（ASUSWRT）适配版**（基于 [`imetn/homelab-os`](https://github.com/imetn/homelab-os) 定制）
+>
+> - **旁路由安全只读模式**（`HOMELAB_SIDE_ROUTER=1`）：统一拦截会改动网络/防火墙/代理/容器的写操作，不启动 `:4443` 救援端口，零断网风险。
+> - **华硕原厂固件只读数据源**（`"source": "asus"`）：通过 OpenSSH 长连接复用实时采集全屋在线设备（含后台自定义中文名）、各频段 Wi-Fi 信号/协商速率/流量，以及 2 秒级真实外网 WAN 实时吞吐。
+> - **NanoPi R4S 硬件外观适配**：自动识别双网口并渲染 R4S 金属外壳双千兆网口视图与真实型号信息。
+> - 详细配置与部署步骤见 [**`docs/R4S_SIDE_ROUTER.md`**](docs/R4S_SIDE_ROUTER.md) 和示例配置 [`agent/site.r4s-asus.example.json`](agent/site.r4s-asus.example.json)。
+
 <a href="https://trendshift.io/repositories/431583" target="_blank" rel="noopener noreferrer">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://trendshift.io/api/badge/trendshift/repositories/431583/daily?language=Go&amp;theme=dark" />
