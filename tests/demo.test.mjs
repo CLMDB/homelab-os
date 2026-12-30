@@ -155,6 +155,22 @@ test("demo host services simulate pagination, outcomes, and revision conflicts",
   await post("services/delete", { id: pathB.body.service.id });
 });
 
+test("demo port history accumulates the active 5-minute bucket on refresh", async (t) => {
+  const bucketStart = Math.floor(Date.now() / 300e3) * 300e3;
+  let fakeNow = bucketStart + 20_000;
+  t.mock.method(Date, "now", () => fakeNow);
+  const first = await get("ports/history");
+  fakeNow = bucketStart + 80_000;
+  const second = await get("ports/history");
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 200);
+  assert.equal(first.body.updatedAt, second.body.updatedAt);
+  const p1 = first.body.ports[0].points;
+  const p2 = second.body.ports[0].points;
+  assert.equal(p1[286].rxBytes, p2[286].rxBytes);
+  assert.ok(p2[287].rxBytes > p1[287].rxBytes, "latest bucket should grow within the same 5-minute window");
+});
+
 test("the console itself does not contain the demo", () => {
   for (const f of readdirSync("src", { recursive: true }).map(String).filter((x) => /\.tsx?$/.test(x))) assert.doesNotMatch(readFileSync(`src/${f}`, "utf8"), /from "[./]*\/demo\//, f);
   assert.doesNotMatch(readFileSync("index.html", "utf8"), /demo/);

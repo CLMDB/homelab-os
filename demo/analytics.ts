@@ -123,13 +123,17 @@ export function throughput(q: URLSearchParams): Record<string, unknown> {
 }
 
 export function portsHistory(): Record<string, unknown> {
-  const now = Math.floor(Date.now() / 300e3) * 300;
+  const nowMs = Date.now();
+  const now = Math.floor(nowMs / 300e3) * 300;
+  const elapsedMs = Math.max(1_000, nowMs - now * 1000);
   const shares = [1, 0.42, 0.14, 0.34, 0.09, 0.05];
   return {
     ok: true, stepSec: 300, updatedAt: now,
     ports: shares.map((share, i) => {
       const points = Array.from({ length: 288 }, (_, j) => {
-        const ts = now - (287 - j) * 300, v = volume(ts * 1000, 300e3) * share * (0.7 + 0.6 * rnd(60 + i, ts / 300));
+        const ts = now - (287 - j) * 300;
+        const spanMs = j === 287 ? elapsedMs : 300e3;
+        const v = volume(ts * 1000, spanMs) * share * (0.7 + 0.6 * rnd(60 + i, ts / 300));
         // The gateway receives on the WAN port what it sends out on the others.
         const big = Math.round(v * 0.88), small = Math.round(v * 0.12), rxBytes = i ? small : big, txBytes = i ? big : small;
         return { ts, label: clock(ts * 1000), rxBytes, txBytes, peakRxMbps: round((rxBytes * 8 * 3) / 300 / 1e6), peakTxMbps: round((txBytes * 8 * 3) / 300 / 1e6), crcErrors: 0, crcDelta: 0 };
