@@ -290,19 +290,31 @@ export function HardwareThermalSection({
           </div>
         </div>
         <div className="px-1">
-          <div className="text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">NVMe</div>
+          <div className="text-[length:var(--u5-fs-xs)] text-[var(--u5-ink-3)]">
+            {!nvmeDrive?.tempC && typeof snap.router.gpuTempC === "number" ? "GPU" : "NVMe"}
+          </div>
           <div
             className={`u5-mono mt-0.5 whitespace-nowrap text-[length:var(--u5-fs-md)] font-semibold sm:text-[length:var(--u5-fs-lg)] ${
-              !nvmeDrive?.tempC
-                ? "text-[var(--u5-ink-3)]"
-                : nvmeDrive.tempC >= 68
+              nvmeDrive?.tempC
+                ? nvmeDrive.tempC >= 68
                   ? "text-[var(--u5-bad)]"
                   : nvmeDrive.tempC >= 55
                     ? "text-[var(--u5-warn)]"
                     : "text-[var(--u5-ok)]"
+                : typeof snap.router.gpuTempC === "number"
+                  ? snap.router.gpuTempC >= 80
+                    ? "text-[var(--u5-bad)]"
+                    : snap.router.gpuTempC >= 68
+                      ? "text-[var(--u5-warn)]"
+                      : "text-[var(--u5-ok)]"
+                  : "text-[var(--u5-ink-3)]"
             }`}
           >
-            {nvmeDrive?.tempC ? `${nvmeDrive.tempC}°C` : "—"}
+            {nvmeDrive?.tempC
+              ? `${nvmeDrive.tempC}°C`
+              : typeof snap.router.gpuTempC === "number"
+                ? `${snap.router.gpuTempC}°C`
+                : "—"}
           </div>
         </div>
         <div className="px-1">
