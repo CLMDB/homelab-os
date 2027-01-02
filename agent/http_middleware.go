@@ -83,6 +83,21 @@ func isSameOrigin(rawOrigin string, r *http.Request) bool {
 	return strings.EqualFold(u.Host, r.Host)
 }
 
+func isSameOriginReferer(rawRef string, r *http.Request) bool {
+	if rawRef == "" {
+		return false
+	}
+	u, err := url.Parse(rawRef)
+	if err != nil || u.User != nil {
+		return false
+	}
+	expectedProto := "http"
+	if strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") || r.TLS != nil {
+		expectedProto = "https"
+	}
+	return strings.EqualFold(u.Scheme, expectedProto) && strings.EqualFold(u.Host, r.Host)
+}
+
 func isSpeedHostAllowed(method, p string) bool {
 	if p == "/mcp" {
 		return false
@@ -244,7 +259,7 @@ func securityMiddleware(next http.Handler) http.Handler {
 			_, hasBearerAuth := auth.ExtractBearerToken(r)
 			nonBrowserBearer := origin == "" && secFetch == "" && hasBearerAuth
 			sameOriginSSE := origin == "" && r.Method == http.MethodGet &&
-				(secFetch == "same-origin" || (secFetch == "" && isSameOrigin(r.Header.Get("Referer"), r)))
+				(secFetch == "same-origin" || (secFetch == "" && isSameOriginReferer(r.Header.Get("Referer"), r)))
 			if !nonBrowserBearer && !sameOriginSSE && !isSameOrigin(origin, r) {
 				writeAPIError(w, http.StatusForbidden, httpx.CodeForbidden, "cross-origin request blocked")
 				return
