@@ -243,7 +243,8 @@ func securityMiddleware(next http.Handler) http.Handler {
 			}
 			_, hasBearerAuth := auth.ExtractBearerToken(r)
 			nonBrowserBearer := origin == "" && secFetch == "" && hasBearerAuth
-			sameOriginSSE := origin == "" && r.Method == http.MethodGet && secFetch == "same-origin"
+			sameOriginSSE := origin == "" && r.Method == http.MethodGet &&
+				(secFetch == "same-origin" || (secFetch == "" && isSameOrigin(r.Header.Get("Referer"), r)))
 			if !nonBrowserBearer && !sameOriginSSE && !isSameOrigin(origin, r) {
 				writeAPIError(w, http.StatusForbidden, httpx.CodeForbidden, "cross-origin request blocked")
 				return

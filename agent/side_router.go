@@ -32,6 +32,8 @@ func sideRouterAllowedWrite(path string) bool {
 		"/api/v1/mihomo/delay",
 		"/api/v1/speedtest",
 		"/api/v1/speedtest/stream",
+		"/api/v1/proxy-speedtest",
+		"/api/v1/proxy-speedtest/stream",
 		"/api/v1/lan-speed/up",
 		"/api/v1/ping",
 		"/api/v1/dns/lookup",
@@ -54,11 +56,6 @@ func sideRouterGuard(next http.Handler) http.Handler {
 		p := r.URL.Path
 		if !strings.HasPrefix(p, "/api/") {
 			next.ServeHTTP(w, r)
-			return
-		}
-		// Proxy speedtest temporarily switches Mihomo nodes even on GET stream.
-		if p == "/api/v1/proxy-speedtest" || p == "/api/v1/proxy-speedtest/stream" {
-			writeAPIError(w, http.StatusForbidden, httpx.CodeForbidden, "旁路由观测模式下已禁用代理测速（避免切换节点）")
 			return
 		}
 		if r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions {
