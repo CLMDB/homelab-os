@@ -462,6 +462,7 @@ export interface NetworkSnapshot {
     memUsedGb?: number;
     memTotalGb?: number;
     tempC?: number;
+    gpuTempC?: number;
     fanRpm?: number;
     fan?: FanTelemetry;
     hardwareIo?: HardwareIOTelemetry;

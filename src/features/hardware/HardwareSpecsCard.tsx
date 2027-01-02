@@ -49,6 +49,15 @@ export function HardwareSpecsCard({
             ? "text-[var(--u5-warn)]"
             : "text-[var(--u5-ok)]",
     },
+    ...(typeof snap.router.gpuTempC === "number"
+      ? [
+          {
+            label: tr("GPU 温度"),
+            value: `${snap.router.gpuTempC}°C`,
+            tone: snap.router.gpuTempC >= 70 ? "text-[var(--u5-warn)]" : "text-[var(--u5-ok)]",
+          },
+        ]
+      : []),
     { label: "CPU PECI", value: fan?.cpuPeciC ? `${fan.cpuPeciC}°C` : "—", tone: "text-[var(--u5-ink)]" },
     { label: tr("主板温度"), value: fan?.boardTempC ? `${fan.boardTempC}°C` : "—", tone: "text-[var(--u5-ink)]" },
     {

@@ -183,6 +183,7 @@ export interface LiveTelemetryPayload {
     memTotalGb?: number;
     uptimeSec?: number;
     tempC?: number;
+    gpuTempC?: number;
     cpuPowerW?: number;
     fan?: FanTelemetry;
     fanRpm?: number;
@@ -465,6 +466,7 @@ export function createLiveBaseSnapshot(): NetworkSnapshot {
       memUsedGb: undefined,
       memTotalGb: undefined,
       tempC: undefined,
+      gpuTempC: undefined,
       powerWatts: undefined,
       wanActive: "WAN1",
       wan1DownMbps: undefined,

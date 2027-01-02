@@ -121,6 +121,7 @@ type SystemTelemetry struct {
 	MemTotalGB     *float64             `json:"memTotalGb"`
 	UptimeSec      int64                `json:"uptimeSec"`
 	TempC          *float64             `json:"tempC"`
+	GpuTempC       *float64             `json:"gpuTempC,omitempty"`
 	CPUPowerW      *float64             `json:"cpuPowerW,omitempty"`
 	Load1          *float64             `json:"load1"`
 	LanIP          string               `json:"lanIp,omitempty"`

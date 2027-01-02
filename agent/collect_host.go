@@ -179,6 +179,7 @@ func (a *Agent) readSystem(conntrackTotal int) SystemTelemetry {
 		a.rates.mu.Unlock()
 	}
 	out.TempC = readCPUTempCPtr("/sys/class/thermal/thermal_zone*")
+	out.GpuTempC = readThermalZoneTempCPtr("/sys/class/thermal/thermal_zone*", "gpu-thermal")
 	if b, err := os.ReadFile("/sys/class/powercap/intel-rapl:0/energy_uj"); err == nil {
 		if uj, err := strconv.ParseUint(strings.TrimSpace(string(b)), 10, 64); err == nil {
 			now := time.Now()
@@ -210,6 +211,29 @@ func readCPUTempCPtr(zoneGlob string) *float64 {
 		case "x86_pkg_temp":
 		case "cpu-thermal": // device tree name on Raspberry Pi and many other ARM boards
 		default:
+			continue
+		}
+		tBytes, err := os.ReadFile(filepath.Join(z, "temp"))
+		if err != nil {
+			continue
+		}
+		milli, err := strconv.ParseFloat(strings.TrimSpace(string(tBytes)), 64)
+		if err != nil || milli <= 0 {
+			continue
+		}
+		v := round1(milli / 1000.0)
+		return &v
+	}
+	return nil
+}
+
+func readThermalZoneTempCPtr(zoneGlob, wantType string) *float64 {
+	zones, err := filepath.Glob(zoneGlob)
+	if err != nil {
+		return nil
+	}
+	for _, z := range zones {
+		if readTrim(filepath.Join(z, "type")) != wantType {
 			continue
 		}
 		tBytes, err := os.ReadFile(filepath.Join(z, "temp"))
